@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merge Files</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body {
+      font-family: 'Cairo', 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .drop-active {
+      border-color: #0f766e !important;
+      background-color: #f0fdfa !important;
+    }
+    .table-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 999px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Header -->
+    <header class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Merge Files</h1>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="clearAllBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 text-sm font-semibold transition">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          مسح الكل
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast Notification -->
+    <div id="toastBox" class="hidden fixed bottom-5 left-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold flex items-center gap-2 transition-all"></div>
+
+    <!-- Upload & Files Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Dropzone -->
+      <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <h2 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+            <i data-lucide="upload-cloud" class="w-5 h-5 text-teal-700"></i>
+            إضافة ملفات الإكسل
+          </h2>
+          <label id="dropZone" for="fileInput" class="cursor-pointer border-2 border-dashed border-slate-300 hover:border-teal-600 rounded-2xl p-6 text-center flex flex-col items-center justify-center gap-3 transition bg-slate-50/70">
+            <div class="w-12 h-12 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center">
+              <i data-lucide="folder-plus" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <p class="text-sm font-bold text-slate-800">اسحب الملفات هنا أو اضغط للاختيار</p>
+              <p class="text-xs text-slate-500 mt-1">يدعم ملفات <span class="font-semibold" dir="ltr">.xls</span> و <span class="font-semibold" dir="ltr">.xlsx</span> (يمكنك اختيار أكثر من ملف معاً)</p>
+            </div>
+            <input id="fileInput" type="file" accept=".xls,.xlsx,.csv" multiple class="hidden" />
+          </label>
+        </div>
+
+        <div class="mt-4 pt-4 border-t border-slate-100 space-y-3">
+          <div>
+            <label for="outputFileName" class="block text-xs font-bold text-slate-600 mb-1">اسم الملف الناتج</label>
+            <input id="outputFileName" type="text" value="" placeholder="merged_files.xlsx" dir="ltr" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600 text-left" />
+          </div>
+          <button id="exportBtn" type="button" disabled class="w-full py-3 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition">
+            <i data-lucide="download" class="w-5 h-5"></i>
+            تحميل الشيت المجمّع (تنسيق ألماظة)
+          </button>
+        </div>
+      </div>
+
+      <!-- Uploaded Files List -->
+      <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="layers" class="w-5 h-5 text-teal-700"></i>
+            الملفات المضافة (بالترتيب)
+          </h2>
+          <span id="filesCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">0 ملف</span>
+        </div>
+
+        <div id="filesList" class="flex-1 space-y-2.5 max-h-72 overflow-y-auto table-scroll pr-1">
+          <div class="h-full min-h-[180px] flex flex-col items-center justify-center text-center text-slate-400 border border-dashed border-slate-200 rounded-xl p-6">
+            <i data-lucide="inbox" class="w-9 h-9 mb-2 text-slate-300"></i>
+            <p class="text-sm font-semibold text-slate-500">لم يتم رفع أي ملفات بعد</p>
+            <p class="text-xs text-slate-400 mt-1">ارفع ملف 1 و 2 أو أي عدد من الشيتات لتظهر هنا</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-bold text-slate-500">عدد الملفات المدمجة</p>
+          <p id="kpiFiles" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+          <i data-lucide="files" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-bold text-slate-500">إجمالي الصفوف (الأصناف)</p>
+          <p id="kpiRows" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+          <i data-lucide="list-ordered" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="bg-white border border-teal-200 rounded-2xl p-4 shadow-sm flex items-center justify-between bg-gradient-to-l from-teal-50/60 to-white">
+        <div>
+          <p class="text-xs font-bold text-teal-800">إجمالي عمود مبلغ الخصم</p>
+          <p id="kpiTotalDiscount" class="text-2xl font-extrabold text-teal-700 mt-1" dir="ltr">0.00</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center">
+          <i data-lucide="calculator" class="w-5 h-5"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Preview Table -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="table" class="w-5 h-5 text-teal-700"></i>
+            معاينة الشيت المجمّع (نفس أعمدة شيت ألماظة)
+          </h2>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2"></i>
+            <input id="searchInput" type="text" placeholder="بحث باسم الصنف أو الكود..." class="pr-9 pl-3 py-1.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600 w-56 sm:w-64" />
+          </div>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto table-scroll border border-slate-200 rounded-xl max-h-[460px]">
+        <table class="w-full text-xs sm:text-sm text-center border-collapse">
+          <thead class="bg-slate-100 text-slate-800 sticky top-0 z-10 border-b border-slate-300">
+            <tr>
+              <th class="py-3 px-2.5 border-l border-slate-200 font-bold whitespace-nowrap">#</th>
+              <th class="py-3 px-2.5 border-l border-slate-200 font-bold whitespace-nowrap">نسبة الخصم</th>
+              <th class="py-3 px-2.5 border-l border-slate-200 font-bold whitespace-nowrap bg-teal-50 text-teal-900">مبلغ الخصم</th>
+              <th class="py-3 px-2.5 border-l border-slate-200 font-bold whitespace-nowrap">الـكـمـيـــــة</th>
+              <th class="py-3 px-2.5 border-l border-slate-200 font-bold whitespace-nowrap">/ سعر البيع المرتجع الفعلي</th>
+              <th class="py-3 px-2.5 border-l border-slate-200 font-bold whitespace-nowrap">سعر مستهلك</th>
+              <th class="py-3 px-4 border-l border-slate-200 font-bold min-w-[240px]">الــصـــــــنــف</th>
+              <th class="py-3 px-2.5 border-l border-slate-200 font-bold whitespace-nowrap">كود الصنف</th>
+              <th class="py-3 px-2.5 border-l border-slate-200 font-bold whitespace-nowrap">/ مسلسل بيع إرتجاع</th>
+              <th class="py-3 px-3 border-l border-slate-200 font-bold whitespace-nowrap">التــاريخ / الوقــت</th>
+              <th class="py-3 px-2.5 font-bold whitespace-nowrap text-slate-500">المصدر</th>
+            </tr>
+          </thead>
+          <tbody id="previewBody" class="divide-y divide-slate-200 bg-white">
+            <tr>
+              <td colspan="11" class="py-12 text-slate-400 font-semibold">لا توجد بيانات للعرض حالياً — ارفع الشيتات لبدء التجميع</td>
+            </tr>
+          </tbody>
+          <tfoot id="previewFoot" class="hidden bg-teal-50 font-extrabold text-teal-900 border-t-2 border-teal-600 sticky bottom-0">
+            <tr>
+              <td class="py-3 px-2.5 border-l border-teal-200">الإجمالي</td>
+              <td class="py-3 px-2.5 border-l border-teal-200"></td>
+              <td id="footTotalDiscount" class="py-3 px-2.5 border-l border-teal-200 text-base" dir="ltr">0.00</td>
+              <td colspan="8" class="py-3 px-3 text-right text-xs text-teal-700 font-semibold">يتم إدراج معادلة <span dir="ltr" class="font-mono bg-white px-1.5 py-0.5 rounded border border-teal-200">=SUM(B2:C...)</span> تلقائياً في ملف الإكسل الناتج</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // State
+    let uploadedFiles = []; // { id, name, branch, rows: [...], totalDiscount }
+    let searchQuery = '';
+
+    const ALM_HEADERS = [
+      'نسبة الخصم',
+      'مبلغ الخصم',
+      'الـكـمـيـــــة',
+      '/ سعر البيع المرتجع الفعلي',
+      'سعر مستهلك',
+      'الــصـــــــنــف',
+      'كود الصنف',
+      '/ مسلسل بيع إرتجاع',
+      'التــاريخ / الوقــت'
+    ];
+
+    // DOM Elements
+    const fileInput = document.getElementById('fileInput');
+    const dropZone = document.getElementById('dropZone');
+    const filesList = document.getElementById('filesList');
+    const filesCountBadge = document.getElementById('filesCountBadge');
+    const kpiFiles = document.getElementById('kpiFiles');
+    const kpiRows = document.getElementById('kpiRows');
+    const kpiTotalDiscount = document.getElementById('kpiTotalDiscount');
+    const previewBody = document.getElementById('previewBody');
+    const previewFoot = document.getElementById('previewFoot');
+    const footTotalDiscount = document.getElementById('footTotalDiscount');
+    const exportBtn = document.getElementById('exportBtn');
+    const clearAllBtn = document.getElementById('clearAllBtn');
+    const searchInput = document.getElementById('searchInput');
+    const outputFileName = document.getElementById('outputFileName');
+    const toastBox = document.getElementById('toastBox');
+
+    let toastTimer = null;
+    function showToast(msg, type = 'success') {
+      clearTimeout(toastTimer);
+      toastBox.textContent = msg;
+      toastBox.className = 'fixed bottom-5 left-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold flex items-center gap-2 transition-all ';
+      if (type === 'error') {
+        toastBox.className += 'bg-rose-50 border-rose-200 text-rose-800';
+      } else if (type === 'info') {
+        toastBox.className += 'bg-slate-800 border-slate-700 text-white';
+      } else {
+        toastBox.className += 'bg-teal-700 border-teal-800 text-white';
+      }
+      toastBox.classList.remove('hidden');
+      toastTimer = setTimeout(() => toastBox.classList.add('hidden'), 3500);
+    }
+
+    function normalizeHeader(str) {
+      return (str || '').toString().replace(/\s+/g, ' ').trim();
+    }
+
+    function parseNum(val) {
+      if (typeof val === 'number') return isNaN(val) ? 0 : val;
+      const cleaned = (val || '').toString().replace(/,/g, '').trim();
+      if (!cleaned) return '';
+      const n = Number(cleaned);
+      if (isNaN(n)) return val;
+      return n === 0 ? 0 : n;
+    }
+
+    function parseDateTime(val) {
+      if (val instanceof Date && !isNaN(val.getTime())) return val;
+      const s = (val || '').toString().trim();
+      if (!s) return '';
+      // Format in 1.xls / 2.xls: "19:18  2026/11/01" or "17:10 2026/11/01"
+      let m = s.match(/^(\d{1,2}):(\d{2})\s+(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+      if (m) {
+        return new Date(Number(m[3]), Number(m[4]) - 1, Number(m[5]), Number(m[1]), Number(m[2]));
+      }
+      // Format: "2026/11/01 19:18" or "2026-11-01 19:18"
+      m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})\s+(\d{1,2}):(\d{2})$/);
+      if (m) {
+        return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+      }
+      // Format: "4/2/26 14:35" or "4/2/2026 14:35"
+      m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})\s+(\d{1,2}):(\d{2})$/);
+      if (m) {
+        const yr = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+        return new Date(yr, Number(m[1]) - 1, Number(m[2]), Number(m[4]), Number(m[5]));
+      }
+      return s;
+    }
+
+    function formatDateDisplay(val) {
+      if (val instanceof Date && !isNaN(val.getTime())) {
+        const mm = val.getMonth() + 1;
+        const dd = val.getDate();
+        const yy = String(val.getFullYear()).slice(-2);
+        const hh = val.getHours();
+        const min = String(val.getMinutes()).padStart(2, '0');
+        return `${mm}/${dd}/${yy} ${hh}:${min}`;
+      }
+      return (val || '').toString();
+    }
+
+    function parseHtmlXls(text) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(text, 'text/html');
+      const tables = doc.querySelectorAll('table');
+      if (!tables.length) return null;
+
+      let branch = '';
+      const extractedRows = [];
+
+      for (const table of tables) {
+        const trs = Array.from(table.querySelectorAll('tr'));
+        let headerMap = null; // maps target col index -> td index in row
+        let headerNonEmptyMap = null;
+        let headerTdCount = 0;
+        let headerNonEmptyCount = 0;
+
+        for (const tr of trs) {
+          const tds = Array.from(tr.querySelectorAll('th, td'));
+          const rawTexts = tds.map(td => normalizeHeader(td.textContent));
+          const nonEmpty = rawTexts.filter(t => t !== '');
+
+          // Detect branch name from metadata row ("فرع")
+          if (!branch && nonEmpty.includes('فرع')) {
+            const idx = nonEmpty.indexOf('فرع');
+            if (idx > 0 && nonEmpty[idx - 1] !== 'All Discounts') {
+              branch = nonEmpty[idx - 1];
+            }
+          }
+
+          // Detect header row
+          if (rawTexts.some(t => t.includes('مبلغ الخصم')) && rawTexts.some(t => t.includes('الصنف') || t.includes('الــصـــــــنــف'))) {
+            headerMap = {};
+            headerNonEmptyMap = {};
+            headerTdCount = tds.length;
+            headerNonEmptyCount = nonEmpty.length;
+            ALM_HEADERS.forEach((h, hIdx) => {
+              const tdIdx = rawTexts.findIndex(t => t === h || t.replace(/ـ/g, '') === h.replace(/ـ/g, ''));
+              if (tdIdx !== -1) headerMap[hIdx] = tdIdx;
+              const neIdx = nonEmpty.findIndex(t => t === h || t.replace(/ـ/g, '') === h.replace(/ـ/g, ''));
+              if (neIdx !== -1) headerNonEmptyMap[hIdx] = neIdx;
+            });
+            continue;
+          }
+
+          if (!headerMap) continue;
+
+          // Skip repeated headers, empty rows, summary rows, and footer rows
+          if (nonEmpty.length < 7) continue;
+          const joined = nonEmpty.join(' ');
+          if (
+            joined.includes('إجمالي') ||
+            joined.includes('مبلغ الخصم') ||
+            joined.includes('Page ') ||
+            joined.includes('Printed by') ||
+            joined.includes('SofTech')
+          ) {
+            continue;
+          }
+
+          // Extract fields: prefer nonEmpty mapping when non-empty cell count matches header, else exact td index if td count matches
+          const rowObj = {};
+          const useNonEmpty = nonEmpty.length === headerNonEmptyCount && headerNonEmptyCount > 0;
+          const useTdIndex = !useNonEmpty && tds.length === headerTdCount && headerMap[5] !== undefined;
+
+          ALM_HEADERS.forEach((h, hIdx) => {
+            let val = '';
+            if (useNonEmpty && headerNonEmptyMap[hIdx] !== undefined) {
+              val = nonEmpty[headerNonEmptyMap[hIdx]] || '';
+            } else if (useTdIndex && headerMap[hIdx] !== undefined) {
+              val = rawTexts[headerMap[hIdx]] || '';
+            } else if (headerNonEmptyMap[hIdx] !== undefined) {
+              val = nonEmpty[headerNonEmptyMap[hIdx]] || '';
+            }
+            rowObj[h] = val;
+          });
+
+          // Validate this is a real item row (must have item name and numeric discount or code)
+          if (!rowObj['الــصـــــــنــف'] || rowObj['الــصـــــــنــف'] === 'الــصـــــــنــف') continue;
+
+          extractedRows.push({
+            discountPct: parseNum(rowObj['نسبة الخصم']),
+            discountAmt: parseNum(rowObj['مبلغ الخصم']),
+            qty: parseNum(rowObj['الـكـمـيـــــة']),
+            actualReturnPrice: parseNum(rowObj['/ سعر البيع المرتجع الفعلي']),
+            consumerPrice: parseNum(rowObj['سعر مستهلك']),
+            itemName: rowObj['الــصـــــــنــف'],
+            itemCode: parseNum(rowObj['كود الصنف']),
+            serialNo: parseNum(rowObj['/ مسلسل بيع إرتجاع']),
+            dateTime: parseDateTime(rowObj['التــاريخ / الوقــت'])
+          });
+        }
+      }
+
+      return { branch, rows: extractedRows };
+    }
+
+    function parseSheetJsWorkbook(arrayBuffer) {
+      const wb = XLSX.read(arrayBuffer, { type: 'array', cellDates: true });
+      const sheetName = wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      let branch = '';
+      let headerIdx = -1;
+      let colMap = {};
+
+      for (let r = 0; r < aoa.length; r++) {
+        const row = aoa[r].map(c => normalizeHeader(c));
+        const nonEmpty = row.filter(Boolean);
+        if (!branch && nonEmpty.includes('فرع')) {
+          const idx = nonEmpty.indexOf('فرع');
+          if (idx > 0 && nonEmpty[idx - 1] !== 'All Discounts') branch = nonEmpty[idx - 1];
+        }
+        if (row.some(t => t.includes('مبلغ الخصم')) && row.some(t => t.includes('الصنف') || t.includes('الــصـــــــنــف'))) {
+          headerIdx = r;
+          ALM_HEADERS.forEach((h, hIdx) => {
+            const cIdx = row.findIndex(t => t === h || t.replace(/ـ/g, '') === h.replace(/ـ/g, ''));
+            if (cIdx !== -1) colMap[hIdx] = cIdx;
+          });
+          break;
+        }
+      }
+
+      if (headerIdx === -1) return { branch, rows: [] };
+
+      const extractedRows = [];
+      for (let r = headerIdx + 1; r < aoa.length; r++) {
+        const row = aoa[r];
+        const joined = row.map(c => String(c || '')).join(' ');
+        if (!joined.trim()) continue;
+        if (
+          joined.includes('إجمالي') ||
+          joined.includes('مبلغ الخصم') ||
+          joined.includes('Page ') ||
+          joined.includes('Printed by') ||
+          joined.includes('SofTech')
+        ) continue;
+
+        const itemName = normalizeHeader(row[colMap[5]]);
+        if (!itemName) continue;
+
+        extractedRows.push({
+          discountPct: parseNum(row[colMap[0]]),
+          discountAmt: parseNum(row[colMap[1]]),
+          qty: parseNum(row[colMap[2]]),
+          actualReturnPrice: parseNum(row[colMap[3]]),
+          consumerPrice: parseNum(row[colMap[4]]),
+          itemName: itemName,
+          itemCode: parseNum(row[colMap[6]]),
+          serialNo: parseNum(row[colMap[7]]),
+          dateTime: parseDateTime(row[colMap[8]])
+        });
+      }
+
+      return { branch, rows: extractedRows };
+    }
+
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList);
+      if (!files.length) return;
+
+      let addedCount = 0;
+      for (const file of files) {
+        try {
+          const buf = await file.arrayBuffer();
+          const headText = new TextDecoder('utf-8').decode(buf.slice(0, 512));
+          let parsed = null;
+
+          if (headText.includes('<html') || headText.includes('<table') || headText.includes('<title')) {
+            const fullText = new TextDecoder('utf-8').decode(buf);
+            parsed = parseHtmlXls(fullText);
+          } else {
+            parsed = parseSheetJsWorkbook(buf);
+          }
+
+          if (!parsed || !parsed.rows.length) {
+            showToast(`لم يتم العثور على بيانات مطابقة في الملف: ${file.name}`, 'error');
+            continue;
+          }
+
+          const totalDiscount = parsed.rows.reduce((sum, r) => sum + (Number(r.discountAmt) || 0), 0);
+          uploadedFiles.push({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            name: file.name,
+            branch: parsed.branch,
+            rows: parsed.rows,
+            totalDiscount
+          });
+          addedCount++;
+        } catch (err) {
+          console.error(err);
+          showToast(`تعذر قراءة الملف: ${file.name}`, 'error');
+        }
+      }
+
+      if (addedCount > 0) {
+        showToast(`تمت إضافة ${addedCount} ${addedCount === 1 ? 'ملف' : 'ملفات'} بنجاح`);
+        renderAll();
+      }
+      fileInput.value = '';
+    }
+
+    function moveFile(id, dir) {
+      const idx = uploadedFiles.findIndex(f => f.id === id);
+      if (idx === -1) return;
+      const target = idx + dir;
+      if (target < 0 || target >= uploadedFiles.length) return;
+      const temp = uploadedFiles[idx];
+      uploadedFiles[idx] = uploadedFiles[target];
+      uploadedFiles[target] = temp;
+      renderAll();
+    }
+
+    function removeFile(id) {
+      uploadedFiles = uploadedFiles.filter(f => f.id !== id);
+      renderAll();
+    }
+
+    function renderAll() {
+      const allRows = uploadedFiles.flatMap(f => f.rows.map(r => ({ ...r, sourceFile: f.name })));
+      const grandTotal = allRows.reduce((s, r) => s + (Number(r.discountAmt) || 0), 0);
+
+      // KPIs
+      kpiFiles.textContent = uploadedFiles.length;
+      kpiRows.textContent = allRows.length;
+      kpiTotalDiscount.textContent = grandTotal.toFixed(2);
+      filesCountBadge.textContent = `${uploadedFiles.length} ملف`;
+
+      exportBtn.disabled = allRows.length === 0;
+      clearAllBtn.classList.toggle('hidden', uploadedFiles.length === 0);
+
+      // Render Files List
+      if (!uploadedFiles.length) {
+        filesList.innerHTML = `
+          <div class="h-full min-h-[180px] flex flex-col items-center justify-center text-center text-slate-400 border border-dashed border-slate-200 rounded-xl p-6">
+            <i data-lucide="inbox" class="w-9 h-9 mb-2 text-slate-300"></i>
+            <p class="text-sm font-semibold text-slate-500">لم يتم رفع أي ملفات بعد</p>
+            <p class="text-xs text-slate-400 mt-1">ارفع ملف 1 و 2 أو أي عدد من الشيتات لتظهر هنا</p>
+          </div>`;
+      } else {
+        filesList.innerHTML = uploadedFiles.map((f, idx) => `
+          <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/80 hover:bg-slate-100/80 transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-7 h-7 rounded-lg bg-teal-700 text-white text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <p class="text-sm font-bold text-slate-800 truncate" dir="ltr">${f.name}</p>
+                  ${f.branch ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">${f.branch}</span>` : ''}
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">${f.rows.length} صف • إجمالي الخصم: <span class="font-bold text-slate-700" dir="ltr">${f.totalDiscount.toFixed(2)}</span></p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="moveFile('${f.id}', -1)" ${idx === 0 ? 'disabled' : ''} title="تحريك لأعلى" class="p-1.5 rounded-lg text-slate-600 hover:bg-white disabled:opacity-30 transition">
+                <i data-lucide="arrow-up" class="w-4 h-4"></i>
+              </button>
+              <button type="button" onclick="moveFile('${f.id}', 1)" ${idx === uploadedFiles.length - 1 ? 'disabled' : ''} title="تحريك لأسفل" class="p-1.5 rounded-lg text-slate-600 hover:bg-white disabled:opacity-30 transition">
+                <i data-lucide="arrow-down" class="w-4 h-4"></i>
+              </button>
+              <button type="button" onclick="removeFile('${f.id}')" title="حذف" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Filter for Preview
+      const q = searchQuery.trim().toLowerCase();
+      const filtered = q
+        ? allRows.filter(r =>
+            String(r.itemName).toLowerCase().includes(q) ||
+            String(r.itemCode).toLowerCase().includes(q) ||
+            String(r.serialNo).toLowerCase().includes(q)
+          )
+        : allRows;
+
+      if (!filtered.length) {
+        previewBody.innerHTML = `
+          <tr>
+            <td colspan="11" class="py-12 text-slate-400 font-semibold">
+              ${allRows.length ? 'لا توجد نتائج مطابقة للبحث' : 'لا توجد بيانات للعرض حالياً — ارفع الشيتات لبدء التجميع'}
+            </td>
+          </tr>`;
+        previewFoot.classList.add('hidden');
+      } else {
+        previewBody.innerHTML = filtered.map((r, i) => `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-2.5 px-2.5 border-l border-slate-200 text-slate-400 font-semibold">${i + 1}</td>
+            <td class="py-2.5 px-2.5 border-l border-slate-200 font-semibold">${r.discountPct}</td>
+            <td class="py-2.5 px-2.5 border-l border-slate-200 font-bold text-teal-800 bg-teal-50/40">${r.discountAmt}</td>
+            <td class="py-2.5 px-2.5 border-l border-slate-200 font-semibold">${r.qty}</td>
+            <td class="py-2.5 px-2.5 border-l border-slate-200 font-semibold">${r.actualReturnPrice}</td>
+            <td class="py-2.5 px-2.5 border-l border-slate-200 font-semibold">${r.consumerPrice}</td>
+            <td class="py-2.5 px-4 border-l border-slate-200 font-bold text-slate-800" dir="ltr">${r.itemName}</td>
+            <td class="py-2.5 px-2.5 border-l border-slate-200 font-semibold">${r.itemCode}</td>
+            <td class="py-2.5 px-2.5 border-l border-slate-200 font-semibold">${r.serialNo}</td>
+            <td class="py-2.5 px-3 border-l border-slate-200 font-semibold whitespace-nowrap" dir="ltr">${formatDateDisplay(r.dateTime)}</td>
+            <td class="py-2.5 px-2.5 text-xs text-slate-500 whitespace-nowrap" dir="ltr">${r.sourceFile}</td>
+          </tr>
+        `).join('');
+        previewFoot.classList.remove('hidden');
+        const filteredTotal = filtered.reduce((s, r) => s + (Number(r.discountAmt) || 0), 0);
+        footTotalDiscount.textContent = filteredTotal.toFixed(2);
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function detectBrandName(rows) {
+      const counts1 = new Map();
+      const counts2 = new Map();
+      const displayMap = new Map();
+      let totalNames = 0;
+
+      for (const r of rows) {
+        const cleaned = normalizeHeader(r.itemName)
+          .replace(/^[^\p{L}\p{N}]+/u, '')
+          .trim();
+        if (!cleaned) continue;
+        const tokens = cleaned.split(/[\s\-\/]+/).filter(Boolean);
+        if (!tokens.length) continue;
+
+        totalNames++;
+        const t1 = tokens[0];
+        const k1 = t1.toLowerCase();
+        counts1.set(k1, (counts1.get(k1) || 0) + 1);
+        if (!displayMap.has(k1)) displayMap.set(k1, t1);
+
+        if (tokens.length >= 2 && !/^\d/.test(tokens[1])) {
+          const t2 = `${tokens[0]} ${tokens[1]}`;
+          const k2 = t2.toLowerCase();
+          counts2.set(k2, (counts2.get(k2) || 0) + 1);
+          if (!displayMap.has(k2)) displayMap.set(k2, t2);
+        }
+      }
+
+      if (!totalNames) return '';
+
+      // Prefer a 2-word brand prefix only when it dominates (>= 60% of rows)
+      let best2Key = '';
+      let best2Count = 0;
+      for (const [k, c] of counts2.entries()) {
+        if (c > best2Count) {
+          best2Key = k;
+          best2Count = c;
+        }
+      }
+      if (best2Count > 1 && best2Count / totalNames >= 0.6) {
+        return displayMap.get(best2Key) || '';
+      }
+
+      // Otherwise use the most frequent first word (brand token)
+      let best1Key = '';
+      let best1Count = 0;
+      for (const [k, c] of counts1.entries()) {
+        if (c > best1Count) {
+          best1Key = k;
+          best1Count = c;
+        }
+      }
+      return best1Key ? (displayMap.get(best1Key) || '') : '';
+    }
+
+    async function exportAlmazaExcel() {
+      const allRows = uploadedFiles.flatMap(f => f.rows);
+      if (!allRows.length) return;
+
+      exportBtn.disabled = true;
+      exportBtn.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> جاري تجهيز الملف...`;
+      if (window.lucide) lucide.createIcons();
+
+      try {
+        const rawInputName = (outputFileName.value || 'merged_files').trim();
+        const baseName = rawInputName.replace(/\.xlsx$/i, '').trim() || 'merged_files';
+        const detectedBrand = detectBrandName(allRows);
+        const sheetName = (detectedBrand || baseName)
+          .replace(/[:\\/?*\[\]]/g, ' ')
+          .replace(/^'+|'+$/g, '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 31) || 'merged_files';
+
+        const workbook = new ExcelJS.Workbook();
+        const ws = workbook.addWorksheet(sheetName, {
+          views: [{ rightToLeft: true }]
+        });
+
+        // Match exact column widths of almaza.xlsx (cols A..O = 1..15)
+        const colWidths = [
+          5.5,  // A: نسبة الخصم
+          4.5,  // B: مبلغ الخصم (part 1)
+          4.5,  // C: مبلغ الخصم (part 2)
+          6.5,  // D: الكمية
+          9.0,  // E: سعر البيع المرتجع الفعلي
+          4.5,  // F: سعر مستهلك (part 1)
+          5.0,  // G: سعر مستهلك (part 2)
+          6.0,  // H: الصنف (part 1)
+          6.0,  // I: الصنف (part 2)
+          5.0,  // J: الصنف (part 3)
+          8.5,  // K: الصنف (part 4)
+          4.0,  // L: الصنف (part 5)
+          7.0,  // M: كود الصنف
+          8.5,  // N: مسلسل بيع إرتجاع
+          15.5  // O: التاريخ / الوقت
+        ];
+        colWidths.forEach((w, idx) => {
+          ws.getColumn(idx + 1).width = w;
+        });
+
+        const thinBorder = {
+          top: { style: 'thin' },
+          left: { style: 'thin' },
+          bottom: { style: 'thin' },
+          right: { style: 'thin' }
+        };
+        const baseFont = { name: 'Arial', size: 10, bold: true };
+        const centerAlign = { horizontal: 'center', vertical: 'center', wrapText: true };
+
+        // Row 1: Headers
+        const headerRow = ws.getRow(1);
+        headerRow.height = 51;
+        ws.getCell('A1').value = 'نسبة الخصم';
+        ws.getCell('B1').value = 'مبلغ الخصم';
+        ws.getCell('D1').value = 'الـكـمـيـــــة';
+        ws.getCell('E1').value = '/ سعر البيع المرتجع الفعلي';
+        ws.getCell('F1').value = 'سعر مستهلك';
+        ws.getCell('H1').value = 'الــصـــــــنــف';
+        ws.getCell('M1').value = 'كود الصنف';
+        ws.getCell('N1').value = '/ مسلسل بيع إرتجاع';
+        ws.getCell('O1').value = 'التــاريخ / الوقــت';
+
+        ws.mergeCells('B1:C1');
+        ws.mergeCells('F1:G1');
+        ws.mergeCells('H1:L1');
+
+        for (let c = 1; c <= 15; c++) {
+          const cell = ws.getCell(1, c);
+          cell.font = baseFont;
+          cell.alignment = centerAlign;
+          cell.border = thinBorder;
+        }
+
+        // Data Rows
+        let grandTotal = 0;
+        allRows.forEach((r, idx) => {
+          const rowNum = idx + 2;
+          const row = ws.getRow(rowNum);
+          row.height = 38.25;
+
+          const discAmt = Number(r.discountAmt) || 0;
+          grandTotal += discAmt;
+
+          ws.getCell(rowNum, 1).value = r.discountPct;
+          ws.getCell(rowNum, 2).value = r.discountAmt;
+          ws.getCell(rowNum, 4).value = r.qty;
+          ws.getCell(rowNum, 5).value = r.actualReturnPrice;
+          ws.getCell(rowNum, 6).value = r.consumerPrice;
+          ws.getCell(rowNum, 8).value = r.itemName;
+          ws.getCell(rowNum, 13).value = r.itemCode;
+          ws.getCell(rowNum, 14).value = r.serialNo;
+          ws.getCell(rowNum, 15).value = r.dateTime;
+
+          ws.mergeCells(`B${rowNum}:C${rowNum}`);
+          ws.mergeCells(`F${rowNum}:G${rowNum}`);
+          ws.mergeCells(`H${rowNum}:L${rowNum}`);
+
+          for (let c = 1; c <= 15; c++) {
+            const cell = ws.getCell(rowNum, c);
+            cell.font = baseFont;
+            cell.alignment = centerAlign;
+            cell.border = thinBorder;
+          }
+          if (r.dateTime instanceof Date) {
+            ws.getCell(rowNum, 15).numFmt = 'm/d/yy h:mm';
+          }
+        });
+
+        // Total Row at bottom (like Row 47 in almaza.xlsx)
+        const lastDataRow = allRows.length + 1;
+        const totalRowNum = allRows.length + 2;
+        ws.mergeCells(`B${totalRowNum}:C${totalRowNum}`);
+        const totalCell = ws.getCell(`B${totalRowNum}`);
+        totalCell.value = { formula: `SUM(B2:C${lastDataRow})`, result: Number(grandTotal.toFixed(2)) };
+        totalCell.font = { name: 'Arial', size: 11, bold: true };
+        totalCell.alignment = { horizontal: 'center', vertical: 'center' };
+        totalCell.border = { top: { style: 'thin' } };
+        ws.getCell(`C${totalRowNum}`).border = { top: { style: 'thin' } };
+
+        const buffer = await workbook.xlsx.writeBuffer();
+        const blob = new Blob([buffer], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        });
+        let fname = rawInputName;
+        if (!fname.toLowerCase().endsWith('.xlsx')) fname += '.xlsx';
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+
+        showToast(`تم تحميل الملف ${fname} بنجاح! (التاب: ${sheetName})`);
+      } catch (err) {
+        console.error(err);
+        showToast('حدث خطأ أثناء إنشاء ملف الإكسل', 'error');
+      } finally {
+        exportBtn.disabled = false;
+        exportBtn.innerHTML = `<i data-lucide="download" class="w-5 h-5"></i> تحميل الشيت المجمّع (تنسيق ألماظة)`;
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+
+    // Event Listeners
+    fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('drop-active');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drop-active'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('drop-active');
+      handleFiles(e.dataTransfer.files);
+    });
+
+    searchInput.addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      renderAll();
+    });
+
+    clearAllBtn.addEventListener('click', () => {
+      uploadedFiles = [];
+      searchQuery = '';
+      searchInput.value = '';
+      renderAll();
+      showToast('تم مسح جميع الملفات', 'info');
+    });
+
+    exportBtn.addEventListener('click', exportAlmazaExcel);
+
+    // Initial render
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>
